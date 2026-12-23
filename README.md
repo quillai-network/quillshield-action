@@ -7,7 +7,7 @@ This action starts the pull request check from a GitHub Actions workflow, waits 
 ## Before you start
 
 1. A QuillShield account. [Sign up free](https://shield.quillaudits.com/register?ref=github-action). New accounts get $50 in credit, good for up to half of an order.
-2. A QuillShield project for the repository, which needs to be a Solidity project built with Foundry, with a completed full audit on its CI base branch. That is the default branch unless you change it on the CI page in QuillShield. Each check compares the pull request with that audit.
+2. A QuillShield project for the repository, which needs to be a Solidity project built with Foundry or Hardhat, with a completed full audit on its CI base branch. The CI/CD page in QuillShield shows that branch, and you can change it there under Setup & automation. Each check compares the pull request with that audit.
 3. QuillShield must be able to read the repository, through the QuillShield GitHub App or the connected GitHub account of the person who created the key.
 4. An API key. An owner or admin of the organization creates it at https://shield.quillaudits.com/settings?tab=keys, after signing in. Save it as the repository secret `QUILLAUDITS_API_KEY`.
 5. The project id, from the project's page in QuillShield.
