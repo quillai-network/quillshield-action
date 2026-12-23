@@ -1,0 +1,14 @@
+{
+  "name": "quillshield-action",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QuillShield pull request checks for GitHub Actions. No dependencies and no build step: the runner runs src/run.js directly.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

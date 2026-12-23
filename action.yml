@@ -1,0 +1,68 @@
+name: QuillShield
+description: Checks every Solidity pull request against your full QuillShield audit and fails on High or Critical findings
+author: QuillAudits
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  api-url:
+    description: >-
+      The QuillShield API address, for example https://api-production-7027.up.railway.app.
+      Required, with no default.
+    required: true
+  api-key:
+    description: >-
+      A QuillShield API key (qs_live_...). An owner or admin of the organization creates it at
+      https://shield.quillaudits.com/settings?tab=keys. Pass it from a secret, such as
+      secrets.QUILLAUDITS_API_KEY.
+    required: true
+  project-id:
+    description: The QuillShield project for this repository, from the project's page.
+    required: true
+  org-id:
+    description: Optional. The organization id. The API key already belongs to one organization.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      The lowest severity that fails the check: critical, high, medium or low. Empty uses the
+      project's threshold in QuillShield, which is high unless changed.
+    required: false
+    default: ""
+  fail-on-error:
+    description: >-
+      Fail the job when QuillShield could not finish the check (for example a wallet that can't
+      cover a paid check, no full audit on the target branch yet, or a timeout). By default the
+      job passes with a warning in those cases.
+    required: false
+    default: "false"
+  timeout-minutes:
+    description: How long to wait for the check, from 1 to 360 minutes.
+    required: false
+    default: "80"
+  github-token:
+    description: >-
+      Used only to list the pull request's changed files, so pull requests without .sol changes
+      are skipped. Needs pull-requests read permission.
+    required: false
+    default: ${{ github.token }}
+  dashboard-url:
+    description: The QuillShield web app, for the link in the job summary.
+    required: false
+    default: https://shield.quillaudits.com
+
+outputs:
+  scan-id:
+    description: The QuillShield check id, empty when no check ran.
+  status:
+    description: >-
+      completed, failed or cancelled from QuillShield, or skipped, timed_out or not_started.
+  conclusion:
+    description: The security conclusion (passed, failed, neutral or degraded), empty when there is none.
+  skipped:
+    description: true when the pull request was skipped (no .sol changes, a fork, or not a pull request event).
+
+runs:
+  using: node24
+  main: src/run.js
