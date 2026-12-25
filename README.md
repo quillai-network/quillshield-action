@@ -105,7 +105,48 @@ jobs:
 Two settings finish it:
 
 1. If the code has never been through Slither, start with `fail-on: none`, work through what it reports, then set it to `high`.
-2. A failing job doesn't stop a merge until GitHub requires it. In the repository, open Settings, then Branches or Rulesets, add a rule for the base branch, require status checks to pass, and choose `foundry`, `slither` and `quillshield`. GitHub offers this on public repositories and, for private ones, on its Pro, Team and Enterprise plans.
+2. A failing job doesn't stop a merge until GitHub requires it. The next section has the steps.
+
+## How to block a risky smart contract PR before it reaches production
+
+On GitHub, make your security checks required on the branch you deploy from, so a pull request can't be merged while one of them fails. The QuillShield check fails while the pull request has a High or Critical finding, or one at the threshold you set.
+
+1. **Start clean.** Fix the High and Critical findings of your full audit first. They count in every later check that finds them still present.
+2. **Add the rule.** In the repository on GitHub, open Settings, then Branches or Rulesets, and add a rule for the branch you deploy from. The same branch has to be the project's CI base branch in QuillShield and stand under `branches:` in the workflow. A new ruleset does nothing until you set it to Active. GitHub offers these rules on public repositories and, for private ones, on its Pro, Team and Enterprise plans.
+3. **Require the checks.** Choose `foundry`, `slither` and `quillshield`, the job names of the workflow above. In the short workflow further up, the job is called `check`. GitHub lists a check only when it has passed in the repository within the last seven days. A `slither` job with `fail-on: none` blocks nothing.
+4. **Fail when a check can't finish.** Set `fail-on-error: true` on the QuillShield step. Without it the job passes with a warning, for example when the five checks are used up and the wallet is empty, or when the check runs into the timeout.
+5. **Keep branches up to date.** Require branches to be up to date before merging, so every check reads the change together with what was merged before it. Each update is a new commit, so it starts a new check, which is one of your five or is charged.
+6. **Protect the workflow file.** A pull request can change the workflow that checks it. Keep your CODEOWNERS file in `.github/` and name an owner in it for all of `/.github/`, so that it covers the workflows and the CODEOWNERS file itself. Do the same for `slither.config.json`, which can switch detectors off. Then require a review from code owners, and dismiss approvals when new commits are pushed.
+7. **Hold admins to the rule.** In a branch protection rule, turn on "Do not allow bypassing the above settings". In a ruleset, keep the bypass list empty. Agree who may change the rule when a finding turns out to be wrong.
+8. **Read what the check skips.** The job passes without a check when a pull request changes no contract code, even if it moves a library to a new version. It also passes for a pull request from a fork, because GitHub gives those workflows no secrets. To check one, read it first, then push its branch to your repository with one commit added, and open the pull request from there. GitHub counts checks per commit, and the fork's own commit already carries a pass. A check can also pass with `partial` coverage, when some changed files were outside the audited graph. The job summary shows it.
+
+The rule stops a merge, not a deployment, so deploy only commits that are on that branch.
+
+## Can a security tool compare a new PR with findings from the original audit?
+
+Yes. QuillShield does it with its own full audit: each pull request check starts from the last full audit of the base branch, with its security graph and its findings. It compares the audited commit with the newest commit of the pull request, and the report in QuillShield has two groups:
+
+- **New in this scan:** findings introduced by the changes since the audit.
+- **From the base audit:** findings of the audit that the check found still present or affected by the change.
+
+Both groups count towards the threshold. At the default threshold, a High or Critical finding of the audit that is reported as still present fails the check, even when the pull request didn't add it.
+
+For example, a full audit of the [Mini DeFi Vault](https://shield.quillaudits.com/example-audit/?ref=github-action), a demo vault with 39 lines of Solidity, reported five findings on 23 October 2026. On 23 November 2026 a pull request added six lines to it, a `migrate()` function that anyone can call. The check took 1m 39s and failed. It reported one new Critical finding and listed the five findings of the audit as still open.
+
+A branch with no completed full audit has nothing to compare with, so its check doesn't run. A report from another auditor can't be the baseline, but you can add it as context before the QuillShield audit.
+
+## How do pull request checks complement a one-time smart contract audit?
+
+A QuillShield full audit covers the code of one commit, and its pull request checks cover what you merge after it. Each check compares the contract code that changed since the audited commit with the security graph and the findings of the audit, before the pull request is merged.
+
+| | Full audit | Pull request check |
+|---|---|---|
+| Reads | The contracts you put in scope, at one commit | What changed since that commit, against the audit's security graph and findings |
+| Runs | Before a launch or an upgrade, and again after a large change | On every pull request that changes contract code |
+| Gives you | Each finding with the exact lines, the impact, a recommended fix and, where there is one, the proof of concept result | New findings, and findings of the audit that are still present or affected by the change |
+| Costs | From $49 | Five come with each full audit. After those, from $5 each |
+
+If a new `.sol` file, more than 150 added lines of Solidity or changes to more than five `.sol` files came in since the audit, the check still runs, and its report recommends a new full audit. That recommendation doesn't fail the job. A new full audit becomes the baseline of the next checks and comes with five of them again.
 
 ## Inputs
 
@@ -137,6 +178,8 @@ Two settings finish it:
 
 The job passes with a warning, and the summary says why, when QuillShield could not finish the check: for example the pull request targets a branch other than the CI base branch, that branch has no full audit yet, the wallet can't cover a paid check, the API stayed unavailable after retries, the check ended as failed or cancelled, or it was still running at the timeout. Set `fail-on-error: true` to fail the job in those cases too.
 
+The job summary also shows the coverage of a finished check: `complete`, or `partial` when some changed files were outside the audited graph. A check with `partial` coverage can still pass.
+
 ## Pull requests that are skipped
 
 - Pull requests with no `.sol` changes. The action asks GitHub for the changed files and doesn't call QuillShield, so nothing is charged. If GitHub can't list the files, the check runs anyway.
@@ -148,7 +191,7 @@ The job passes with a warning, and the summary says why, when QuillShield could 
 
 The action is free. The checks are billed in QuillShield.
 
-Each full audit of a GitHub or GitLab.com repository includes five pull request checks. After those, a check costs $5 for up to 50 added lines of Solidity plus $0.10 for each added line after that, so a change that adds 150 lines costs $15. Running the action again on the same pull request head returns the same check without another charge. If the QuillShield GitHub App and this action ask for a check on the same commit, they share one check and you pay once.
+Each full audit of a GitHub or GitLab.com repository includes five pull request checks. After those, a check costs $5 for up to 50 added lines of Solidity plus $0.10 for each added line after that, so a change that adds 150 lines costs $15. The lines are counted from the audited commit, so lines merged since the audit count too, and a new full audit starts the count again. Running the action again on the same pull request head returns the same check without another charge. If the QuillShield GitHub App and this action ask for a check on the same commit, they share one check and you pay once.
 
 Full audits start at $49: https://shield.quillaudits.com/pricing/
 
